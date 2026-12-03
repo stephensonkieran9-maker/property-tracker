@@ -9,9 +9,11 @@ import { ukMidnight } from "@/lib/portal/period";
 
 // Keapr Revenue Combined, shared by the board and the Finance page.
 //   Hostaway bookings that didn't come from an offer: Keapr's 12% share of the booking total
-// + Offers won: managed (their Hostaway booking, in full: no commission) and arbitraged (not in Hostaway).
-// Won managed offers are matched to their Hostaway reservation (property + check-in), so nothing is counted twice.
-// Hostaway bookings count by booking date; arbitraged offers by the date the offer was sent.
+// + Offers won: every offer marked Won on the offers page (managed and arbitraged), counted on the day it was
+//   marked Won, at "worth to Keapr" (or booking value less the platform's commission if that's blank).
+// If a won offer's booking then turns up in Hostaway, that Hostaway booking is left out, so nothing counts twice.
+// Matching: same Hostaway property + check-in when the offer has a property; otherwise same check-in and
+// check-out with a booking total close to the offer's value.
 
 export interface CombinedPart {
   hostawayGross: number;
@@ -20,7 +22,7 @@ export interface CombinedPart {
   managedOffersCount: number;
   arbitraged: number;
   arbitragedCount: number;
-  /** Arbitraged wins with no "worth to Keapr" yet (booking value less platform commission used). */
+  /** Won offers with no "worth to Keapr" yet (booking value less platform commission used). */
   estimated: number;
   offersWon: number;
   offersWonCount: number;
@@ -30,88 +32,108 @@ export interface CombinedPart {
 export interface OfferContext {
   available: boolean;
   error?: string;
-  /** Hostaway reservation ids that came from won managed offers. */
+  /** Hostaway reservation ids that belong to a won offer (left out of the Hostaway figure). */
   fromOffers: Set<number>;
+  /** Won offers not found in Hostaway (yet). */
   managedUnmatched: number;
-  arbitraged: Array<{ sentAt: string; worth: number; estimated: boolean }>;
+  won: Array<{ model: "managed" | "arbitraged"; wonAt: string; worth: number; estimated: boolean }>;
 }
 
-/** Loads the offers needed for any period from `fromDay` (YYYY-MM-DD) on, and matches managed offers to Hostaway. */
+const MATCH_TOLERANCE = 0.35; // without a property, a booking's total must be within 35% of the offer's value
+
+/** Loads won offers and matches them to Hostaway reservations. `fromDay` = earliest day any figure needs. */
 export async function loadOfferContext(reservations: Reservation[], fromDay: string): Promise<OfferContext> {
-  const empty: OfferContext = { available: false, fromOffers: new Set(), managedUnmatched: 0, arbitraged: [] };
+  const empty: OfferContext = { available: false, fromOffers: new Set(), managedUnmatched: 0, won: [] };
   if (isDemo()) return { ...empty, error: "Demo data" };
   if (!targetsConfigured()) return { ...empty, error: "Offers database not connected" };
   try {
     const db = createAdminClient();
-    const [managed, arb] = await Promise.all([
-      db.from("offers").select("hostaway_listing_id, check_in, check_out")
-        .eq("outcome", "won").eq("model", "managed")
-        .not("hostaway_listing_id", "is", null).not("check_in", "is", null)
-        .gte("check_in", addDays(fromDay, -400)).limit(20000),
-      db.from("offers").select("worth_to_keapr, booking_value, commission_value, sent_at")
-        .eq("outcome", "won").eq("model", "arbitraged")
-        .gte("sent_at", ukMidnight(fromDay).toISOString()).limit(20000),
-    ]);
-    if (managed.error) throw new Error(managed.error.message);
-    if (arb.error) throw new Error(arb.error.message);
+    const { data, error } = await db
+      .from("offers")
+      .select("model, hostaway_listing_id, check_in, check_out, worth_to_keapr, booking_value, commission_value, outcome_at, sent_at")
+      .eq("outcome", "won")
+      .gte("sent_at", ukMidnight(addDays(fromDay, -400)).toISOString())
+      .limit(50000);
+    if (error) throw new Error(error.message);
 
-    const byKey = new Map<string, Reservation[]>();
+    const byListing = new Map<string, Reservation[]>();
+    const byDates = new Map<string, Reservation[]>();
     for (const r of reservations) {
       if (r.status !== "confirmed") continue;
-      const k = `${r.listingId}|${r.arrival}`;
-      (byKey.get(k) ?? byKey.set(k, []).get(k)!).push(r);
+      const k1 = `${r.listingId}|${r.arrival}`;
+      (byListing.get(k1) ?? byListing.set(k1, []).get(k1)!).push(r);
+      const k2 = `${r.arrival}|${r.departure}`;
+      (byDates.get(k2) ?? byDates.set(k2, []).get(k2)!).push(r);
     }
+
     const fromOffers = new Set<number>();
+    const fromIso = ukMidnight(fromDay).toISOString();
+    const won: OfferContext["won"] = [];
     let unmatched = 0;
-    for (const o of managed.data ?? []) {
-      const cands = (byKey.get(`${Number(o.hostaway_listing_id)}|${o.check_in}`) ?? []).filter((r) => !fromOffers.has(r.id));
-      const hit = cands.find((r) => !o.check_out || r.departure === o.check_out) ?? cands[0];
+    for (const o of data ?? []) {
+      const value = Number(o.booking_value) || 0;
+      // Match to Hostaway so the booking isn't counted twice.
+      let hit: Reservation | undefined;
+      if (o.check_in) {
+        if (o.hostaway_listing_id) {
+          const cands = (byListing.get(`${Number(o.hostaway_listing_id)}|${o.check_in}`) ?? []).filter((r) => !fromOffers.has(r.id));
+          hit = cands.find((r) => !o.check_out || r.departure === o.check_out) ?? cands[0];
+        } else if (o.check_out && value > 0) {
+          const cands = (byDates.get(`${o.check_in}|${o.check_out}`) ?? [])
+            .filter((r) => !fromOffers.has(r.id) && Math.abs(r.total - value) <= value * MATCH_TOLERANCE)
+            .sort((x, y) => Math.abs(x.total - value) - Math.abs(y.total - value));
+          hit = cands[0];
+        }
+      }
       if (hit) fromOffers.add(hit.id);
       else unmatched++;
+
+      const wonAt = String(o.outcome_at ?? o.sent_at);
+      if (wonAt < fromIso) continue;
+      won.push({
+        model: o.model === "managed" ? "managed" : "arbitraged",
+        wonAt,
+        worth: o.worth_to_keapr !== null ? Number(o.worth_to_keapr) || 0 : value - (Number(o.commission_value) || 0),
+        estimated: o.worth_to_keapr === null,
+      });
     }
-    const arbitraged = (arb.data ?? []).map((r) => ({
-      sentAt: String(r.sent_at),
-      worth: r.worth_to_keapr !== null ? Number(r.worth_to_keapr) || 0 : (Number(r.booking_value) || 0) - (Number(r.commission_value) || 0),
-      estimated: r.worth_to_keapr === null,
-    }));
-    return { available: true, fromOffers, managedUnmatched: unmatched, arbitraged };
+    return { available: true, fromOffers, managedUnmatched: unmatched, won };
   } catch (e) {
     return { ...empty, error: e instanceof Error ? e.message : "Offers not available" };
   }
 }
 
-/** Keapr Revenue Combined for bookings made between two days (inclusive, UK dates). `reservations` = whole portfolio. */
+/** Keapr Revenue Combined between two days (inclusive, UK dates). `reservations` = whole portfolio. */
 export function combinedFor(ctx: OfferContext, reservations: Reservation[], start: string, end: string): CombinedPart {
   const keep = HOSTAWAY_PLATFORM_COMMISSION; // Keapr's 12% is what the booking is worth to us
-  let other = 0, offer = 0, n = 0;
+  let other = 0;
   for (const r of reservations) {
-    if (r.status !== "confirmed") continue;
+    if (r.status !== "confirmed" || ctx.fromOffers.has(r.id)) continue; // offer bookings count on the offers side
     const d = r.bookedOn.slice(0, 10);
     if (d < start || d > end) continue;
-    if (ctx.fromOffers.has(r.id)) { offer += r.total; n++; }
-    else other += r.total;
+    other += r.total;
   }
   const from = ukMidnight(start).toISOString();
   const to = ukMidnight(addDays(end, 1)).toISOString();
-  let arb = 0, arbN = 0, est = 0;
-  for (const a of ctx.arbitraged) {
-    if (a.sentAt < from || a.sentAt >= to) continue;
-    arb += a.worth;
-    arbN++;
-    if (a.estimated) est++;
+  let man = 0, manN = 0, arb = 0, arbN = 0, est = 0;
+  for (const o of ctx.won) {
+    if (o.wonAt < from || o.wonAt >= to) continue;
+    if (o.model === "managed") { man += o.worth; manN++; }
+    else { arb += o.worth; arbN++; }
+    if (o.estimated) est++;
   }
   const hostawayNet = Math.round(other * keep);
-  const offersWon = Math.round(offer) + Math.round(arb);
+  const offersWon = Math.round(man) + Math.round(arb);
   return {
     hostawayGross: Math.round(other),
     hostawayNet,
-    managedOffers: Math.round(offer),
-    managedOffersCount: n,
+    managedOffers: Math.round(man),
+    managedOffersCount: manN,
     arbitraged: Math.round(arb),
     arbitragedCount: arbN,
     estimated: est,
     offersWon,
-    offersWonCount: n + arbN,
+    offersWonCount: manN + arbN,
     total: hostawayNet + offersWon,
   };
 }

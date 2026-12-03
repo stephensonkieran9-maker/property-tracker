@@ -86,7 +86,7 @@ export default function CombinedCard(p: CombinedCardProps) {
           <span className="kc-v">{p.offersAvailable ? gbp(c.offersWon) : "—"}</span>
           <span className="kb-kpi-s">
             {p.offersAvailable
-              ? `${gbp(c.managedOffers)} managed (${c.managedOffersCount}, no commission) + ${gbp(c.arbitraged)} arbitraged (${c.arbitragedCount})${c.estimated ? ` · ${c.estimated} arbitraged without worth to Keapr yet, estimated` : ""}`
+              ? `Marked Won · ${gbp(c.managedOffers)} managed (${c.managedOffersCount}) + ${gbp(c.arbitraged)} arbitraged (${c.arbitragedCount})${c.estimated ? ` · ${c.estimated} without worth to Keapr yet, estimated` : ""}`
               : `Not included: ${p.offersError ?? "offers not available"}`}
           </span>
         </div>

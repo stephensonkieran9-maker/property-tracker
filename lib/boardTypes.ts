@@ -199,7 +199,7 @@ export interface Combined {
   platformPct: number;
   /** Keapr's share of Hostaway bookings that didn't come from offers. */
   hostawayNet: number;
-  /** Offers won: managed (their Hostaway booking, no commission) + arbitraged (worth to Keapr). */
+  /** Offers won: every offer marked Won (managed + arbitraged), on the day it was marked Won, at worth to Keapr. */
   offersWon: number;
   offersWonCount: number;
   ytdOffersWon: number;
