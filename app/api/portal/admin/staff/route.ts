@@ -84,14 +84,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Couldn't give them portal access." }, { status: 500 });
   }
 
-  // New staff show up in the dashboard's team targets, linked to their offers.
+  // New staff show up in the dashboard's team targets, linked to the worth to Keapr they win.
   if (role === "staff") {
     try {
       const { data: has } = await db.from("board_targets").select("id").eq("user_id", userId).limit(1);
       if (!has?.length) {
         const { data: last } = await db.from("board_targets").select("sort").eq("kind", "person").order("sort", { ascending: false }).limit(1);
         await db.from("board_targets").insert({
-          kind: "person", label: name.split(" ")[0], source: "offers_value", user_id: userId, unit: "gbp", target, sort: (Number(last?.[0]?.sort) || 0) + 1,
+          kind: "person", label: name.split(" ")[0], source: "offers_worth", user_id: userId, unit: "gbp", target: worthTarget, sort: (Number(last?.[0]?.sort) || 0) + 1,
         });
       }
     } catch (e) {

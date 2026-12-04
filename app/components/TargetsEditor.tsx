@@ -25,8 +25,8 @@ interface Row {
 interface Staff { id: string; name: string; monthlyTarget: number; worthTarget: number }
 
 const PERSON_SOURCES: Array<[Source, string]> = [
-  ["offers_value", "Offers page: booking value won"],
   ["offers_worth", "Offers page: worth to Keapr won"],
+  ["offers_value", "Offers page: booking value won"],
   ["manual", "Manual: type the actual in"],
 ];
 const COMPANY_SOURCES: Array<[Source, string]> = [
@@ -147,7 +147,7 @@ export default function TargetsEditor({ month, monthLabel, onChanged, onClose }:
 
 function blank(kind: "person" | "company"): Row {
   return {
-    id: "", kind, label: "", team: null, unit: "gbp", source: kind === "person" ? "offers_value" : "combinedRevenue",
+    id: "", kind, label: "", team: null, unit: "gbp", source: kind === "person" ? "offers_worth" : "combinedRevenue",
     userId: null, target: 0, actuals: {}, lowerIsBetter: false,
   };
 }
