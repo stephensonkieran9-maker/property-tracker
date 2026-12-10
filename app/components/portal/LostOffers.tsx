@@ -44,7 +44,14 @@ export default function LostOffers() {
     load();
   }, [load]);
 
-  const areas = useMemo(() => (data?.areas ?? []).filter((a) => a.lost + a.won > 0), [data]);
+  // Offers with no usable location sit apart: they don't count in any figure, chart or table above.
+  const decided = useMemo(() => (data?.areas ?? []).filter((a) => a.lost + a.won > 0), [data]);
+  const areas = useMemo(() => decided.filter((a) => !isCatchAll(a.area)), [decided]);
+  const unplaced = useMemo(() => decided.filter((a) => isCatchAll(a.area)), [decided]);
+  const placedData = useMemo(() => (data ? { ...data, areas: data.areas.filter((a) => !isCatchAll(a.area)) } : null), [data]);
+  const [showUnplaced, setShowUnplaced] = useState(false);
+  const unplacedLost = unplaced.reduce((s, a) => s + a.lost, 0);
+  const unplacedWon = unplaced.reduce((s, a) => s + a.won, 0);
   const t = useMemo(() => {
     const s = { lost: 0, won: 0, lostValue: 0, lostWorth: 0, worthMissing: 0, reasons: {} as Record<string, number> };
     for (const a of areas) {
@@ -57,7 +64,7 @@ export default function LostOffers() {
     }
     return s;
   }, [areas]);
-  const worst = areas.find((a) => !isCatchAll(a.area) && a.lost > 0);
+  const worst = areas.find((a) => a.lost > 0);
   const label = f.mode === "month" ? monthName(f.month) : `${f.year} to date`;
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
 
@@ -101,7 +108,7 @@ export default function LostOffers() {
           <option value="managed">Managed</option>
           <option value="arbitraged">Arbitraged</option>
         </select>
-        <button className="pt-btn ghost" disabled={!areas.length} onClick={() => downloadCsv(areas, label)}>Download CSV</button>
+        <button className="pt-btn ghost" disabled={!areas.length} onClick={() => downloadCsv([...areas, ...unplaced], label)}>Download CSV</button>
       </div>
 
       {error && <div className="pt-error">{error}</div>}
@@ -110,7 +117,7 @@ export default function LostOffers() {
       )}
 
       <div className="kb-kpis pt-kpis">
-        <div className="kb-kpi"><span className="kb-kpi-l">Offers lost</span><span className="kb-kpi-v">{t.lost}</span><span className="kb-kpi-s">of {t.lost + t.won} decided · {label}</span></div>
+        <div className="kb-kpi"><span className="kb-kpi-l">Offers lost</span><span className="kb-kpi-v">{t.lost}</span><span className="kb-kpi-s">of {t.lost + t.won} decided · {label}{unplacedLost + unplacedWon ? ` · ${unplacedLost + unplacedWon} with no location left out` : ""}</span></div>
         <div className="kb-kpi"><span className="kb-kpi-l">Win rate</span><span className="kb-kpi-v">{pct(t.lost + t.won ? t.won / (t.lost + t.won) : null)}</span><span className="kb-kpi-s">{t.won} won</span></div>
         <div className="kb-kpi"><span className="kb-kpi-l">Booking value lost</span><span className="kb-kpi-v">{short(t.lostValue)}</span><span className="kb-kpi-s">{gbp(t.lostWorth)} worth to Keapr{t.worthMissing ? ` (${t.worthMissing} without a figure)` : ""}</span></div>
         <div className="kb-kpi"><span className="kb-kpi-l">Most offers lost</span><span className="kb-kpi-v lo-kpi-area">{worst ? worst.area : "—"}</span><span className="kb-kpi-s">{worst ? `${worst.lost} lost · ${pct(worst.winRate)} win rate` : "nothing lost"}</span></div>
@@ -140,10 +147,24 @@ export default function LostOffers() {
             {view === "table" && <AreaTable areas={areas} months={data.months} reasonsReady={data.reasonsReady} />}
             {view === "chart" && <AreaChart areas={areas} />}
             {view === "reasons" && <Reasons areas={areas} total={t.reasons} lost={t.lost} ready={data.reasonsReady} />}
-            {view === "months" && <Months data={data} />}
+            {view === "months" && placedData && <Months data={placedData} />}
           </div>
         )}
       </section>
+      {data && (unplacedLost + unplacedWon > 0 || showUnplaced) && (
+        <section className="lo-unplaced">
+          <button type="button" className="pt-btn ghost" onClick={() => setShowUnplaced(!showUnplaced)} aria-expanded={showUnplaced}>
+            {showUnplaced ? "Hide" : "Show"} offers with no location ({unplacedLost} lost · {unplacedWon} won)
+          </button>
+          {showUnplaced && (
+            <div className="kb-card">
+              <h3>No location</h3>
+              <p className="kb-sub">{label} · not counted anywhere above. Tap a row to see what was typed, then fix the offer&apos;s requested location in Offers admin.</p>
+              <AreaTable areas={unplaced} months={data.months} reasonsReady={data.reasonsReady} />
+            </div>
+          )}
+        </section>
+      )}
       <p className="kp-note">
         Each offer is put in a town or city from its requested location: the postcode if there is one, otherwise the town named, otherwise the property&apos;s address. Every London district counts as London. Tap an area in the table to see what was typed. Pending offers aren&apos;t counted. Place data: Contains OS data &copy; Crown copyright and database right 2026; Royal Mail data &copy; Royal Mail copyright and database right 2026; ONS, Open Government Licence v3.0.
       </p>

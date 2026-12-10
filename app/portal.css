@@ -275,3 +275,6 @@
 .lo-card-detail { margin: 8px 0 0 14px; }
 .lo-card-facts { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--k-muted); margin-bottom: 4px; }
 .lo-card-facts b { color: var(--k-text); font-weight: 600; }
+.lo-unplaced { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.lo-unplaced .kb-card { width: 100%; }
+@media (max-width: 760px) { .lo-unplaced .pt-btn { width: 100%; } }
