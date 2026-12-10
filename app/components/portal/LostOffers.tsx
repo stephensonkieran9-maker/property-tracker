@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, gbp, monthName, pct, shiftMonth, short } from "@/lib/portal/format";
-import { LOST_REASONS, NOT_GIVEN, reasonLabel, type LostArea, type LostData } from "@/lib/portal/lost";
+import { LOST_REASONS, isCatchAll, reasonLabel, type LostArea, type LostData } from "@/lib/portal/lost";
 
 type Mode = "month" | "ytd";
 type View = "table" | "chart" | "reasons" | "months";
@@ -57,7 +57,7 @@ export default function LostOffers() {
     }
     return s;
   }, [areas]);
-  const worst = areas.find((a) => a.area !== NOT_GIVEN && a.lost > 0);
+  const worst = areas.find((a) => !isCatchAll(a.area) && a.lost > 0);
   const label = f.mode === "month" ? monthName(f.month) : `${f.year} to date`;
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
 
@@ -145,7 +145,7 @@ export default function LostOffers() {
         )}
       </section>
       <p className="kp-note">
-        Areas come from the requested location on each offer, grouped so &ldquo;Leeds city centre&rdquo;, &ldquo;LS1&rdquo; and &ldquo;near Leeds&rdquo; all count as Leeds. Tap an area in the table to see how it was typed. Pending offers aren&apos;t counted.
+        Each offer is put in a town or city from its requested location: the postcode if there is one, otherwise the town named, otherwise the property&apos;s address. Every London district counts as London. Tap an area in the table to see what was typed. Pending offers aren&apos;t counted. Place data: Contains OS data &copy; Crown copyright and database right 2026; Royal Mail data &copy; Royal Mail copyright and database right 2026; ONS, Open Government Licence v3.0.
       </p>
     </main>
   );
@@ -189,7 +189,7 @@ function AreaTable({ areas, months, reasonsReady }: { areas: LostArea[]; months:
     </div>
     <ul className="lo-cards">
       {rows.map((a) => (
-        <li key={a.area} className={`${open === a.area ? "open" : ""}${a.area === NOT_GIVEN ? " muted" : ""}`}>
+        <li key={a.area} className={`${open === a.area ? "open" : ""}${isCatchAll(a.area) ? " muted" : ""}`}>
           <button type="button" className="lo-card-top" onClick={() => setOpen(open === a.area ? null : a.area)} aria-expanded={open === a.area}>
             <span className="lo-card-name"><span className="lo-chev">{open === a.area ? "▾" : "▸"}</span>{a.area}</span>
             <span className="lo-cell" style={heat(a.lost, maxLost)}>{a.lost} lost</span>
@@ -227,7 +227,7 @@ function AreaTable({ areas, months, reasonsReady }: { areas: LostArea[]; months:
         <tbody>
           {rows.map((a) => (
             <Fragment key={a.area}>
-              <tr className={`lo-row${open === a.area ? " open" : ""}${a.area === NOT_GIVEN ? " muted" : ""}`} onClick={() => setOpen(open === a.area ? null : a.area)} aria-expanded={open === a.area}>
+              <tr className={`lo-row${open === a.area ? " open" : ""}${isCatchAll(a.area) ? " muted" : ""}`} onClick={() => setOpen(open === a.area ? null : a.area)} aria-expanded={open === a.area}>
                 <td className="name"><span className="lo-chev">{open === a.area ? "▾" : "▸"}</span>{a.area}</td>
                 <td className="r"><span className="lo-cell" style={heat(a.lost, maxLost)}>{a.lost}</span></td>
                 <td className="r">{a.won}</td>

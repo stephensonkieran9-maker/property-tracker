@@ -3,16 +3,17 @@ import { requireMember } from "@/lib/portal/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { currentMonth, isMonth, monthBounds, shiftMonth } from "@/lib/portal/period";
 import { peopleNames } from "@/lib/portal/stats";
-import { aggregateLost, type LostData, type LostRow as Row } from "@/lib/portal/lost";
+import type { LostData, LostRow as Row } from "@/lib/portal/lost";
+import { aggregateLost } from "@/lib/portal/lostAreas";
 import { isMissingColumn } from "@/lib/portal/lostReasons";
 
 export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const BASE = "id, user_id, location, outcome, outcome_at, model, booking_value, worth_to_keapr";
+const BASE = "id, user_id, location, address, outcome, outcome_at, model, booking_value, worth_to_keapr";
 
 
-// Offers lost by requested location, for a month or year to date (UK time), dated by when they were marked won or lost.
+// Offers lost by town (from the requested location; see lostAreas.ts), for a month or year to date (UK time), dated by when they were marked won or lost.
 export async function GET(req: Request) {
   const auth = await requireMember("admin");
   if ("res" in auth) return auth.res;
