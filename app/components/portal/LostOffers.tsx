@@ -166,7 +166,7 @@ export default function LostOffers() {
         </section>
       )}
       <p className="kp-note">
-        Each offer is put in a town or city from its requested location: the postcode if there is one, otherwise the town named, otherwise the property&apos;s address. Every London district counts as London. Tap an area in the table to see what was typed. Pending offers aren&apos;t counted. Place data: Contains OS data &copy; Crown copyright and database right 2026; Royal Mail data &copy; Royal Mail copyright and database right 2026; ONS, Open Government Licence v3.0.
+        Each offer is put in a town or city from its requested location: the postcode if there is one, otherwise the town named, otherwise the property&apos;s address, otherwise the county. Every London district counts as London. Tap an area in the table to see what was typed. Pending offers aren&apos;t counted. Place data: Contains OS data &copy; Crown copyright and database right 2026; Royal Mail data &copy; Royal Mail copyright and database right 2026; ONS, Open Government Licence v3.0.
       </p>
     </main>
   );

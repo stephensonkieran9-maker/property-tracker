@@ -105,7 +105,7 @@ function fromTownName(text: string): string | null {
   const { towns, big } = data();
   const w = words(text);
   if (!w.length) return null;
-  const whole = towns.get(w.join(" "));
+  const whole = COUNTY_SET.has(w.join(" ")) && !CITY_NAMED_COUNTY.has(w.join(" ")) ? undefined : towns.get(w.join(" "));
   if (whole && !(w.length === 1 && STOP.has(w[0]))) return whole.town;
   const core = w.filter((x) => !STOP.has(x) && !/\d/.test(x)).join(" ");
   if (core.length >= 6) {
@@ -118,7 +118,9 @@ function fromTownName(text: string): string | null {
       if (gram.every((x) => STOP.has(x))) continue;
       if (n === 1 && (STOP.has(gram[0]) || gram[0].length < 3)) continue;
       if (i + n < w.length && SUFFIX.test(w[i + n])) continue; // "Balmoral Road"
-      const hit = towns.get(gram.join(" "));
+      const key = gram.join(" ");
+      if (COUNTY_SET.has(key) && !CITY_NAMED_COUNTY.has(key)) continue; // "Kent" is a county, not a town
+      const hit = towns.get(key);
       if (!hit) continue;
       if (hit.size >= (n === 1 ? 30 : 3)) return hit.town;
     }
@@ -140,6 +142,50 @@ function streetTowns(text: string): string[] {
     }
   }
   return [];
+}
+
+// Counties and regions people type instead of a town. Used only when no town or postcode can be found.
+const COUNTIES = [
+  // England (ceremonial, metropolitan and common historic names)
+  "bedfordshire", "berkshire", "bristol", "buckinghamshire", "cambridgeshire", "cheshire", "cornwall", "cumbria", "cumberland",
+  "westmorland", "derbyshire", "devon", "dorset", "durham", "county durham", "east riding of yorkshire", "east yorkshire", "east sussex",
+  "essex", "gloucestershire", "greater manchester", "hampshire", "herefordshire", "hertfordshire", "isle of wight", "kent", "lancashire",
+  "leicestershire", "lincolnshire", "merseyside", "norfolk", "north yorkshire", "northamptonshire", "northumberland", "nottinghamshire",
+  "oxfordshire", "rutland", "shropshire", "somerset", "south yorkshire", "staffordshire", "suffolk", "surrey", "tyne and wear",
+  "warwickshire", "west midlands", "west sussex", "west yorkshire", "wiltshire", "worcestershire", "middlesex", "huntingdonshire",
+  "teesside", "humberside", "the cotswolds", "cotswolds", "home counties",
+  // Wales
+  "anglesey", "isle of anglesey", "gwynedd", "conwy", "denbighshire", "flintshire", "powys", "ceredigion", "pembrokeshire",
+  "carmarthenshire", "glamorgan", "vale of glamorgan", "monmouthshire", "gwent", "clwyd", "dyfed",
+  // Scotland
+  "aberdeenshire", "angus", "argyll", "argyll and bute", "ayrshire", "east ayrshire", "north ayrshire", "south ayrshire",
+  "dumfries and galloway", "fife", "highland", "highlands", "lanarkshire", "north lanarkshire", "south lanarkshire", "lothian",
+  "east lothian", "midlothian", "west lothian", "moray", "perthshire", "perth and kinross", "renfrewshire", "scottish borders",
+  "stirlingshire", "orkney", "shetland", "western isles",
+  // Northern Ireland
+  "antrim", "county antrim", "armagh", "county armagh", "county down", "fermanagh", "county fermanagh", "londonderry",
+  "county londonderry", "tyrone", "county tyrone",
+];
+const IRISH_COUNTIES = [
+  "carlow", "cavan", "clare", "cork", "donegal", "dublin", "galway", "kerry", "kildare", "kilkenny", "laois", "leitrim", "limerick",
+  "longford", "louth", "mayo", "meath", "monaghan", "offaly", "roscommon", "sligo", "tipperary", "waterford", "westmeath", "wexford", "wicklow",
+];
+const COUNTY_SET = new Set(COUNTIES);
+// Counties that share their name with a city people mean: "Durham", "Bristol", "Antrim" stay as the town.
+const CITY_NAMED_COUNTY = new Set(["bristol", "durham", "antrim", "armagh", "londonderry", "angus"]);
+const title = (s: string) => s.replace(/\b([a-z])/g, (c) => c.toUpperCase()).replace(/\b(And|Of|The)\b/g, (w) => w.toLowerCase());
+
+/** A county or region named in the text ("West Sussex", "A2 corridor in Kent"), or an Irish county / Eircode. */
+function fromCounty(text: string): string | null {
+  const t = ` ${words(text).join(" ")} `;
+  const irish = IRISH_COUNTIES.find((c) => t.includes(` county ${c} `) || t.includes(` co ${c} `)) ??
+    (/\bireland\b|\beire\b/.test(t) ? IRISH_COUNTIES.find((c) => t.includes(` ${c} `)) : undefined);
+  if (irish) return `${title(irish)}, Ireland`;
+  if (/\b[ACDEFHKNPRTVWXY]\d{2}\s?[0-9ACDEFHKNPRTVWXY]{4}\b/i.test(text) && !new RegExp(FULL_PC.source, "i").test(text)) return "Ireland";
+  const hit = [...COUNTIES].sort((a, b) => b.length - a.length).find((c) => t.includes(` ${c} `));
+  if (!hit) return null;
+  if (hit === "bristol") return "Bristol";
+  return `${title(hit.replace(/^the /, "").replace(/^county durham$/, "durham").replace(/^highlands$/, "highland"))} (county)`;
 }
 
 type Resolved = { area: string } | { candidates: string[] };
@@ -167,6 +213,8 @@ function resolveUncached(location: string | null | undefined, address?: string |
   if (street.length === 1) return { area: street[0] };
   const viaAddress = (addr && (fromPostcode(addr) ?? fromTownName(addr))) || null;
   if (viaAddress) return { area: viaAddress };
+  const county = loc ? fromCounty(loc) : null;
+  if (county) return { area: county };
   if (street.length) return { candidates: street };
   const addrStreet = addr ? streetTowns(addr) : [];
   if (addrStreet.length) return { candidates: addrStreet };
