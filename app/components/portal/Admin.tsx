@@ -24,6 +24,7 @@ export default function Admin({ me }: { me: Me }) {
               <button key={k} className={`kb-pill${tab === k ? " on" : ""}`} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
+          <a className="pt-link" href="/admin/lost">Lost by location</a>
           <a className="pt-link" href="/portal">Staff view</a>
           <button className="pt-link" onClick={signOut}>Sign out</button>
         </div>
@@ -88,6 +89,18 @@ function Offers() {
     setBusy(o.id);
     try {
       await api(`/api/portal/offers/${o.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ outcome }) });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const setLostReason = async (o: Offer, lost_reason: string | null) => {
+    setBusy(o.id);
+    try {
+      await api(`/api/portal/offers/${o.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ lost_reason }) });
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save.");
@@ -180,7 +193,7 @@ function Offers() {
         {data && rows.length === 0 && <div className="kb-empty">No offers match.</div>}
         <div className="pt-offers pt-grid">
           {rows.map((o) => (
-            <OfferCard key={o.id} o={o} showPerson busy={busy === o.id} onOutcome={(x) => setOutcome(o, x)} onEdit={() => setEditing(o)} onDelete={() => remove(o)} />
+            <OfferCard key={o.id} o={o} showPerson busy={busy === o.id} onOutcome={(x) => setOutcome(o, x)} onLostReason={(r) => setLostReason(o, r)} onEdit={() => setEditing(o)} onDelete={() => remove(o)} />
           ))}
         </div>
         {data && rows.length < data.total && <button className="pt-btn ghost pt-more" onClick={more}>Show more</button>}

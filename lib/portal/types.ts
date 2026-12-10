@@ -52,6 +52,8 @@ export interface Offer extends OfferFields {
   model: Model;
   outcome: Outcome;
   outcome_at: string | null;
+  /** Why it was lost (see LOST_REASONS); null until someone picks one. */
+  lost_reason?: string | null;
   notes: string | null;
   sent_at: string;
 }

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { countdowns, leaderboard } from "@/lib/portal/stats";
 import { currentMonth, isMonth, isPeriod, monthBounds, periodBounds, shiftMonth, type Period } from "@/lib/portal/period";
 import { OFFER_COLUMNS } from "@/lib/portal/offers";
+import { withLostReasons } from "@/lib/portal/lostReasons";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
       mine.order("sent_at", { ascending: false }).limit(1000),
     ]);
     if (offers.error) throw new Error(offers.error.message);
-    return NextResponse.json({ me, month, countdowns: cd, period, offers: offers.data, leaderboard: board, lb });
+    return NextResponse.json({ me, month, countdowns: cd, period, offers: await withLostReasons(db, offers.data ?? []), leaderboard: board, lb });
   } catch (e) {
     console.error("[portal/me]", e);
     return NextResponse.json({ error: "Couldn't load your offers. Has the database script been run?" }, { status: 500 });

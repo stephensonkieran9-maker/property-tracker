@@ -1,6 +1,7 @@
 "use client";
 
 import { gbp, pct, short, ukDate, ukDay } from "@/lib/portal/format";
+import { LOST_REASONS } from "@/lib/portal/lost";
 import type { Countdown, LeaderRow, Metric, Offer, Outcome } from "@/lib/portal/types";
 
 export function MetricToggle({ metric, onMetric }: { metric: Metric; onMetric: (m: Metric) => void }) {
@@ -132,11 +133,12 @@ export function OutcomeToggle({ value, onChange, disabled }: { value: Outcome; o
   );
 }
 
-export function OfferCard({ o, showPerson, busy, onOutcome, onEdit, onDelete }: {
+export function OfferCard({ o, showPerson, busy, onOutcome, onLostReason, onEdit, onDelete }: {
   o: Offer;
   showPerson?: boolean;
   busy?: boolean;
   onOutcome: (o: Outcome) => void;
+  onLostReason?: (reason: string | null) => void;
   onEdit?: () => void;
   onDelete?: () => void;
 }) {
@@ -160,6 +162,15 @@ export function OfferCard({ o, showPerson, busy, onOutcome, onEdit, onDelete }: 
         {o.location ? ` · for ${o.location}` : ""}
         {o.platform ? ` · via ${o.platform}` : ""}
       </div>
+      {o.outcome === "lost" && onLostReason && (
+        <label className={`pt-why${o.lost_reason ? "" : " unset"}`}>
+          <span>Why lost?</span>
+          <select value={o.lost_reason ?? ""} disabled={busy} onChange={(e) => onLostReason(e.target.value || null)}>
+            <option value="">Pick a reason…</option>
+            {LOST_REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </label>
+      )}
       <div className="pt-offer-foot">
         <OutcomeToggle value={o.outcome} onChange={onOutcome} disabled={busy} />
         <div className="pt-offer-btns">

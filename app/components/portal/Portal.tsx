@@ -229,6 +229,18 @@ function MyOffers({ data, month, onMonth, period, onPeriod, reload }: {
     }
   };
 
+  const setLostReason = async (o: Offer, lost_reason: string | null) => {
+    setBusy(o.id);
+    try {
+      await api(`/api/portal/offers/${o.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ lost_reason }) });
+      await reload();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't save.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const remove = async (o: Offer) => {
     if (!confirm(`Delete the offer for ${o.property_name}? This can't be undone.`)) return;
     setBusy(o.id);
@@ -288,7 +300,7 @@ function MyOffers({ data, month, onMonth, period, onPeriod, reload }: {
       {list.length === 0 && <div className="kb-empty">No offers here yet.</div>}
       <div className="pt-offers">
         {list.map((o) => (
-          <OfferCard key={o.id} o={o} busy={busy === o.id} onOutcome={(x) => setOutcome(o, x)} onEdit={() => setEditing(o)} onDelete={() => remove(o)} />
+          <OfferCard key={o.id} o={o} busy={busy === o.id} onOutcome={(x) => setOutcome(o, x)} onLostReason={(r) => setLostReason(o, r)} onEdit={() => setEditing(o)} onDelete={() => remove(o)} />
         ))}
       </div>
     </section>

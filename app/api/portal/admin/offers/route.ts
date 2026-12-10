@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireMember } from "@/lib/portal/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { OFFER_COLUMNS, toCsv } from "@/lib/portal/offers";
+import { reasonLabel } from "@/lib/portal/lost";
+import { withLostReasons } from "@/lib/portal/lostReasons";
 import { currentMonth, isMonth, isPeriod, periodBounds, type Period } from "@/lib/portal/period";
 import { peopleNames, sumTotals, totalsByUser } from "@/lib/portal/stats";
 import { EMPTY_TOTALS } from "@/lib/portal/types";
@@ -45,7 +47,9 @@ export async function GET(req: Request) {
         if (!data || data.length < 1000) break;
       }
       const names = await peopleNames(db, [...new Set(rows.map((r) => String(r.user_id)))]);
-      const out = rows.map((r) => ({
+      const withReasons = await withLostReasons(db, rows as Array<Record<string, unknown> & { id: string; outcome: string }>);
+      const out = withReasons.map((r) => ({
+        why_lost: r.outcome === "lost" ? reasonLabel(r.lost_reason) : "",
         ...r,
         person: names.get(String(r.user_id))?.name ?? "",
         sent: new Date(String(r.sent_at)).toLocaleString("en-GB", { timeZone: "Europe/London" }),
@@ -56,7 +60,7 @@ export async function GET(req: Request) {
         ["location", "Requested location"], ["check_in", "Check in"], ["check_out", "Check out"], ["nights", "Nights"],
         ["adults", "Adults"], ["children", "Children"], ["nightly_rate", "Nightly rate (£)"], ["booking_value", "Booking value (£)"],
         ["commission_pct", "Platform commission %"], ["commission_value", "Platform commission (£)"], ["net", "Net after platform commission (£)"], ["worth_to_keapr", "Worth to Keapr (£)"], ["credit_terms_days", "Credit terms (days)"],
-        ["platform", "Platform"], ["company_contact", "Company contact"], ["model", "Model"], ["hostaway_listing_id", "Hostaway listing ID"], ["outcome", "Outcome"], ["notes", "Notes"],
+        ["platform", "Platform"], ["company_contact", "Company contact"], ["model", "Model"], ["hostaway_listing_id", "Hostaway listing ID"], ["outcome", "Outcome"], ["why_lost", "Why lost"], ["notes", "Notes"],
       ]);
       return new NextResponse(body, {
         headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="keapr-offers-${period === "month" ? month : period === "all" ? "all-time" : period === "week" ? "this-week" : "today"}.csv"` },
@@ -65,7 +69,7 @@ export async function GET(req: Request) {
 
     const [list, totals] = await Promise.all([query(page * PAGE, page * PAGE + PAGE - 1), totalsByUser(db, b)]);
     if (list.error) throw new Error(list.error.message);
-    const rows = list.data ?? [];
+    const rows = await withLostReasons(db, list.data ?? []);
     const names = await peopleNames(db, [...totals.keys(), ...rows.map((r) => r.user_id)]);
     const people = [...names.entries()]
       .filter(([id, v]) => v.active || totals.has(id))

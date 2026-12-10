@@ -199,3 +199,79 @@
 /* Day / Week / Month / All switch on offer lists */
 .pt-period { flex-wrap: nowrap; }
 .pt-card .pt-period, .kb-card > .pt-period { margin: 0 0 10px; }
+
+/* Why an offer was lost (on lost offer cards) */
+.pt-why { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--k-muted); }
+.pt-why select { flex: 1; min-width: 0; background: var(--k-panel); color: var(--k-text); border: 1px solid var(--k-line); border-radius: 9px; padding: 7px 9px; font: inherit; font-size: 12.5px; }
+.pt-why.unset select { border-color: var(--k-gold); color: var(--k-gold); }
+.pt-why select:focus { outline: none; border-color: var(--k-gold); }
+@media (max-width: 760px) { .pt-why select { font-size: 16px; } }
+
+/* ── Lost by location (/admin/lost) ── */
+.lo > .pt-warn, .lo > .pt-error { margin-bottom: 14px; }
+.lo .pt-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .lo .pt-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lo .pt-kpis .kb-kpi:last-child { grid-column: 1 / -1; } }
+.lo-kpi-area { font-size: 20px !important; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lo .kb-cardhead { margin-bottom: 4px; }
+.lo-busy { opacity: 0.55; transition: opacity 0.15s; }
+.lo-table td.name { max-width: 220px; }
+.lo-table th, .lo-table td { white-space: nowrap; }
+.lo-row { cursor: pointer; }
+.lo-row.muted td.name { color: var(--k-muted); font-style: italic; }
+.lo-row.open td { background: var(--k-card-2); }
+.lo-chev { display: inline-block; width: 14px; color: var(--k-faint); font-size: 10px; }
+.lo-cell { display: inline-block; min-width: 30px; padding: 3px 7px; border-radius: 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.lo-cell.none { color: var(--k-faint); }
+.lo-bad { color: var(--k-red); font-weight: 600; }
+.lo-miss { color: var(--k-faint); font-size: 10.5px; }
+.lo-detail td { background: var(--k-card-2); padding: 4px 10px 14px; white-space: normal; }
+.lo-detail-in { display: grid; grid-template-columns: minmax(220px, 1.3fr) minmax(180px, 1fr) minmax(180px, 1fr); gap: 20px; }
+.lo-detail-in h4, .lo-h4 { margin: 8px 0 8px; font-size: 11.5px; font-weight: 500; color: var(--k-muted); }
+.lo-h4 { margin-top: 18px; }
+.lo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.lo-list li { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.lo-list li span { overflow: hidden; text-overflow: ellipsis; }
+.lo-list li b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lo-spark { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 92px; align-items: end; }
+.lo-spark-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+.lo-spark-col i { display: block; width: 100%; max-width: 18px; min-height: 2px; background: var(--k-red); border-radius: 4px 4px 0 0; }
+.lo-spark-n { font-size: 10px; color: var(--k-muted); font-variant-numeric: tabular-nums; }
+.lo-spark-m { font-size: 9.5px; color: var(--k-faint); }
+.lo-bars { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.lo-bars-top { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px; font-size: 12.5px; }
+.lo-bars-top b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lo-bars-top b.muted { color: var(--k-muted); font-weight: 500; }
+.lo-bars-top span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lo-bar { height: 8px; }
+.lo-bar i.lo-none { background: var(--k-faint); }
+.lo-bars-sub { font-size: 11px; color: var(--k-faint); margin-top: 4px; }
+.lo-matrix td, .lo-matrix th { padding: 6px 6px; }
+.lo-matrix th small { color: var(--k-faint); }
+.lo-total td { border-top: 1px solid var(--k-line); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lo-total.sub td { font-weight: 400; color: var(--k-muted); border-top: 0; }
+@media (max-width: 760px) {
+  .lo .pt-filters .kb-pills { flex: 1 1 100%; }
+  .lo .pt-filters .kb-pills .kb-pill { flex: 1; }
+  .lo .pt-filters .pt-month { flex: 1 1 100%; justify-content: space-between; }
+  .lo .pt-filters .pt-btn { flex: 1 1 100%; }
+  .lo .kb-cardhead .kb-pills { width: 100%; }
+  .lo .kb-cardhead .kb-pill { flex: 1; }
+  .lo-table-wrap { display: none; }
+  .lo-sort-m, .lo-cards { display: flex !important; }
+  .lo-matrix td.name, .lo-matrix th:first-child { position: sticky; left: 0; z-index: 1; background: var(--k-card); max-width: 140px; overflow: hidden; text-overflow: ellipsis; box-shadow: 6px 0 8px -4px rgba(0,0,0,0.6); }
+  .lo-detail-in { grid-template-columns: 1fr; gap: 6px; }
+}
+.lo-sort-m, .lo-cards { display: none; }
+.lo-sort-m { margin: 6px 0 10px; }
+.lo-sort-m label { display: flex; align-items: center; gap: 8px; width: 100%; color: var(--k-muted); font-size: 12px; }
+.lo-sort-m select { flex: 1; background: var(--k-panel); color: var(--k-text); border: 1px solid var(--k-line); border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 16px; }
+.lo-cards { list-style: none; margin: 0; padding: 0; flex-direction: column; }
+.lo-cards > li { border-bottom: 1px solid var(--k-line-soft); padding: 10px 2px; }
+.lo-cards > li.open { background: var(--k-card-2); margin: 0 -8px; padding: 10px 10px; border-radius: 10px; }
+.lo-card-top { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; }
+.lo-card-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lo-cards > li.muted .lo-card-name { color: var(--k-muted); font-style: italic; font-weight: 500; }
+.lo-card-sub { margin: 4px 0 0 14px; font-size: 11.5px; color: var(--k-muted); line-height: 1.5; }
+.lo-card-detail { margin: 8px 0 0 14px; }
+.lo-card-facts { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--k-muted); margin-bottom: 4px; }
+.lo-card-facts b { color: var(--k-text); font-weight: 600; }
