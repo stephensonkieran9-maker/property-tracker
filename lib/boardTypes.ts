@@ -165,6 +165,8 @@ export interface Board {
     units: number;
     onboardedThisMonth: number;
     lostThisMonth: number;
+    /** Properties on hold: in Hostaway but left out of every figure. */
+    onHold?: number;
   };
 
   targets: TargetProgress[];

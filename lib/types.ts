@@ -34,6 +34,8 @@ export interface DashboardData {
   onboardings: OnboardEvent[];
   /** Losses detected via snapshot diff, newest first (empty until tracking is on). */
   losses: LossEvent[];
+  /** Properties on hold (left out of "Properties now"). */
+  onHold?: number;
   stats: {
     total: number;
     thisMonth: number;

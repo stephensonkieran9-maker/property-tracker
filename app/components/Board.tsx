@@ -581,6 +581,7 @@ function Portfolio({ data }: { data: BoardData }) {
       <div><b>{p.units}</b><span>Properties under management</span></div>
       <div><b className={p.onboardedThisMonth ? "kb-up" : ""}>{p.onboardedThisMonth ? `+${p.onboardedThisMonth}` : "0"}</b><span>Onboarded in {data.month.label.split(" ")[0]}</span></div>
       <div><b className={p.lostThisMonth ? "kb-down" : ""}>{p.lostThisMonth ? `−${p.lostThisMonth}` : "0"}</b><span>Lost in {data.month.label.split(" ")[0]}</span></div>
+      <a className="kb-port-hold" href="/properties"><b>{p.onHold ?? 0}</b><span>On hold · not counted</span></a>
       <a className="kb-link" href="/growth">Portfolio growth &amp; losses →</a>
     </section>
   );

@@ -2,6 +2,7 @@ import type { DashboardData, Listing, OnboardEvent } from "./types";
 import { fetchAllListings, isDemo } from "./hostaway";
 import { getSnapshot } from "./snapshot";
 import { mockLosses } from "./mock";
+import { heldIds } from "./onHold";
 
 function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
@@ -41,7 +42,11 @@ function buildHistory(dates: string[], today: string): Array<{ date: string; cou
 
 export async function getDashboardData(): Promise<DashboardData> {
   const snap = isDemo() ? null : await getSnapshot();
-  const listings: Listing[] = snap ? snap.listings : await fetchAllListings();
+  const allListings: Listing[] = snap ? snap.listings : await fetchAllListings();
+  // Properties on hold don't count as "properties now"; their brought-on/lost history stays.
+  const held = await heldIds(allListings);
+  const listings = allListings.filter((l) => !held.has(l.id));
+  const onHold = allListings.length - listings.length;
   const today = todayStr();
   const month = today.slice(0, 7);
 
@@ -50,7 +55,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   const prevMonth = prevMonthDate.slice(0, 7);
   const thirtyDaysAgo = addDays(today, -30);
 
-  const dated = listings.filter((l) => l.onboardedAt);
+  const dated = allListings.filter((l) => l.onboardedAt);
   const dates = dated.map((l) => l.onboardedAt);
 
   const onboardings: OnboardEvent[] = [...dated]
@@ -81,6 +86,7 @@ export async function getDashboardData(): Promise<DashboardData> {
 
   return {
     current: { count: listings.length, listings },
+    onHold,
     history: buildHistory(dates, today),
     onboardings,
     losses,

@@ -7,13 +7,30 @@ import { isDemo } from "./hostaway";
 import { getSnapshot } from "./snapshot";
 import { mockRawData } from "./mockBoard";
 import { getPersonTargets } from "./sheets";
+import { heldIds } from "./onHold";
 
 // ── Raw data: one shared snapshot (see lib/snapshot.ts) ──
 
-/** Everything the pages need. `_fromDate` is kept for older callers; the snapshot covers ~26 months. */
-export async function loadRaw(_fromDate?: string): Promise<RawData & { fetchedAt?: number }> {
-  if (isDemo()) return mockRawData();
-  return getSnapshot();
+/**
+ * Everything the pages need. `_fromDate` is kept for older callers; the snapshot covers ~26 months.
+ * Properties on hold (lib/onHold.ts) are taken out of `units` and `reservations`, so they
+ * don't count in any figure; they're listed in `heldUnits`. Conversations are left alone,
+ * so guest messages still show. Pass `includeOnHold` to keep them in (the inbox does).
+ */
+export async function loadRaw(
+  _fromDate?: string,
+  opts: { includeOnHold?: boolean } = {}
+): Promise<RawData & { fetchedAt?: number; heldUnits: Unit[] }> {
+  const raw: RawData & { fetchedAt?: number } = isDemo() ? mockRawData() : await getSnapshot();
+  const held = await heldIds(raw.units);
+  const heldUnits = raw.units.filter((u) => held.has(u.id));
+  if (opts.includeOnHold || held.size === 0) return { ...raw, heldUnits };
+  return {
+    ...raw,
+    units: raw.units.filter((u) => !held.has(u.id)),
+    reservations: raw.reservations.filter((r) => !held.has(r.listingId)),
+    heldUnits,
+  };
 }
 
 // ── Inbox problem spotting ──────────────────────────────────
@@ -81,7 +98,7 @@ export async function getBoard(opts: { month?: string; group?: string }): Promis
 
   const units = group === "All" ? raw.units : raw.units.filter((u) => u.group === group);
   const unitIds = new Set(units.map((u) => u.id));
-  const unitById = new Map(raw.units.map((u) => [u.id, u]));
+  const unitById = new Map([...raw.units, ...raw.heldUnits].map((u) => [u.id, u]));
   const res = raw.reservations.filter((r) => unitIds.has(r.listingId));
   const confirmed = res.filter((r) => r.status === "confirmed");
   const convs =
@@ -429,7 +446,12 @@ export async function getBoard(opts: { month?: string; group?: string }): Promis
       combined,
     },
     next14: { dates, rows, target: NIGHTLY_OCCUPANCY_TARGET },
-    portfolio: { units: units.length, onboardedThisMonth, lostThisMonth },
+    portfolio: {
+      units: units.length,
+      onboardedThisMonth,
+      lostThisMonth,
+      onHold: (group === "All" ? raw.heldUnits : raw.heldUnits.filter((u) => u.group === group)).length,
+    },
     targets: companyTargets,
     targetsAdmin,
     people,

@@ -45,7 +45,7 @@ export interface Inbox {
 export async function getInbox(opts: { group?: string }): Promise<Inbox> {
   const today = londonToday();
   const now = londonStamp();
-  const raw = await loadRaw(addDays(`${today.slice(0, 4)}-01-01`, -120));
+  const raw = await loadRaw(addDays(`${today.slice(0, 4)}-01-01`, -120), { includeOnHold: true });
   const groups = Array.from(new Set(raw.units.map((u) => u.group))).sort();
   const group = opts.group && groups.includes(opts.group) ? opts.group : "All";
   const unitById = new Map(raw.units.map((u) => [u.id, u]));
