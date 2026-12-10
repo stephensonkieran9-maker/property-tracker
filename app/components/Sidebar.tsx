@@ -13,6 +13,7 @@ const I = {
   target: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.5"/></svg>,
   finance: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>,
   offers: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h4"/></svg>,
+  lost: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><path d="M10 8l4 4M14 8l-4 4"/></svg>,
   growth: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>,
 };
 
@@ -24,6 +25,7 @@ const ITEMS = [
   { href: "/finance", label: "Finance", icon: I.finance },
   { href: "/growth", label: "Growth", icon: I.growth },
   { href: "/admin", label: "Offers", icon: I.offers },
+  { href: "/admin/lost", label: "Offers lost", icon: I.lost },
 ];
 
 // The staff portal and sign-in page have their own header and no board menu.
@@ -35,7 +37,7 @@ export default function Sidebar() {
 
   useEffect(() => {
     markHydrated();
-    ITEMS.filter((it) => it.href !== "/admin").forEach((it) => router.prefetch(it.href));
+    ITEMS.filter((it) => !it.href.startsWith("/admin")).forEach((it) => router.prefetch(it.href));
     // Same-site links switch pages in place (no full reload, menu stays put).
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -52,11 +54,16 @@ export default function Sidebar() {
 
   if (NO_MENU.some((p) => path === p || path.startsWith(p + "/"))) return null;
 
+  // The most specific item wins, so /admin/lost lights up "Offers lost", not "Offers".
+  const activeHref = ITEMS.map((it) => it.href)
+    .filter((h) => (h === "/" ? path === "/" : path === h || path.startsWith(h + "/")))
+    .sort((a, b) => b.length - a.length)[0];
+
   return (
     <aside className="kb-side">
       <a className="kb-logo" href="/pulse" style={{ textDecoration: "none" }}>K</a>
       {ITEMS.map((it) => {
-        const on = it.href === "/" ? path === "/" : path.startsWith(it.href);
+        const on = it.href === activeHref;
         return (
           <a key={it.href} className={`kb-nav${on ? " active" : ""}`} href={it.href} aria-current={on ? "page" : undefined}>
             {it.icon}
