@@ -623,3 +623,6 @@ body { margin: 0; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust:
   .kp-row { align-items: flex-start; }
   .kp-note { max-width: none; width: 100%; }
 }
+.kp-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 60; width: min(560px, calc(100vw - 28px)); background: #2a1414; border: 1px solid rgba(255, 107, 107, 0.5); color: #ffb4b4; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 10px 30px rgba(0,0,0,0.5); cursor: pointer; }
+.kp-toast span { display: block; margin-top: 4px; font-size: 11px; color: var(--k-faint); }
+@media (max-width: 760px) { .kp-toast { bottom: calc(84px + env(safe-area-inset-bottom)); } }

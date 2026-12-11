@@ -45,7 +45,8 @@ const SEED_NAMES = [
   "2B/2B Haydock Flat M6 J23 A580 Gated Parking",
 ];
 
-const BLOB_PATH = "keapr-board/settings/on-hold.json";
+const PRIVATE_PATH = "keapr-board/settings/on-hold.private.json";
+const PUBLIC_PATH = "keapr-board/settings/on-hold.json";
 const FILE = path.join(process.cwd(), ".data", "on-hold.json");
 const TTL_MS = 15_000;
 
@@ -58,29 +59,53 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/L
 export const normName = (s: string) =>
   s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
 
-/** null = no file yet; "error" = couldn't read (never reseed on an error). */
+/** Last storage error, shown on the Properties page if saving fails. */
+export let lastHoldError: string | null = null;
+
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * null = no file yet; "error" = couldn't read (never reseed on an error).
+ * Same order as the snapshot: a private file first, then a public one, because
+ * some Blob stores only allow one or the other.
+ */
 async function read(): Promise<HoldState | null | "error"> {
   if (!blobOn()) {
     try {
-      return JSON.parse(await fs.readFile(FILE, "utf8")) as HoldState;
+      return tidy(JSON.parse(await fs.readFile(FILE, "utf8")));
     } catch (e) {
       return (e as NodeJS.ErrnoException)?.code === "ENOENT" ? null : "error";
     }
   }
+  const blob = await import("@vercel/blob");
   try {
-    const { list } = await import("@vercel/blob");
-    const { blobs } = await list({ prefix: BLOB_PATH, limit: 1 });
-    const hit = blobs.find((b) => b.pathname === BLOB_PATH);
+    const r = await blob.get(PRIVATE_PATH, { access: "private", useCache: false });
+    if (r && r.statusCode === 200) return tidy(JSON.parse(await new Response(r.stream).text()));
+  } catch (e) {
+    console.warn("[on-hold] private read failed:", errMsg(e));
+  }
+  try {
+    const { blobs } = await blob.list({ prefix: PUBLIC_PATH, limit: 1 });
+    const hit = blobs.find((b) => b.pathname === PUBLIC_PATH);
     if (!hit) return null;
     const res = await fetch(`${hit.url}?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) return "error";
-    const s = (await res.json()) as HoldState;
-    return { entries: s.entries ?? [], unmatchedSeed: s.unmatchedSeed ?? [], updatedAt: s.updatedAt ?? "" };
+    return tidy(await res.json());
   } catch (e) {
+    lastHoldError = "read: " + errMsg(e);
     console.error("[on-hold] read failed:", e);
     return "error";
   }
 }
+
+const tidy = (s: Partial<HoldState>): HoldState => ({
+  entries: s.entries ?? [],
+  unmatchedSeed: s.unmatchedSeed ?? [],
+  updatedAt: s.updatedAt ?? "",
+});
+
+/** Set once a private write has failed, so we know this store is public-only. */
+let publicOnly = false;
 
 async function write(state: HoldState): Promise<void> {
   if (!blobOn()) {
@@ -88,14 +113,33 @@ async function write(state: HoldState): Promise<void> {
     await fs.writeFile(FILE, JSON.stringify(state, null, 2), "utf8");
     return;
   }
-  const { put } = await import("@vercel/blob");
-  await put(BLOB_PATH, JSON.stringify(state), {
-    access: "public",
-    contentType: "application/json",
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    cacheControlMaxAge: 60,
-  });
+  const blob = await import("@vercel/blob");
+  const json = JSON.stringify(state);
+  let privateErr: unknown = null;
+  if (!publicOnly) {
+    try {
+      await blob.put(PRIVATE_PATH, json, { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true });
+      lastHoldError = null;
+      return;
+    } catch (e) {
+      privateErr = e;
+      publicOnly = true;
+      console.warn("[on-hold] private write failed, trying public:", errMsg(e));
+    }
+  }
+  try {
+    await blob.put(PUBLIC_PATH, json, {
+      access: "public",
+      contentType: "application/json",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      cacheControlMaxAge: 60,
+    });
+    lastHoldError = null;
+  } catch (e) {
+    lastHoldError = `save: ${errMsg(e)}${privateErr ? ` (private: ${errMsg(privateErr)})` : ""}`;
+    throw new Error(`Couldn't save the change — ${lastHoldError}`);
+  }
 }
 
 function seed(listings: Array<{ id: number; name: string }>): HoldState {
@@ -156,8 +200,8 @@ export async function updateHold(
   listings: Array<{ id: number; name: string }>
 ): Promise<HoldState> {
   const cur = await read();
-  if (cur === "error") throw new Error("Couldn't read the on-hold list. Try again in a moment.");
-  const s: HoldState = cur ?? seed(listings);
+  if (cur === "error" && !mem) throw new Error(`Couldn't read the on-hold list${lastHoldError ? ` — ${lastHoldError}` : ""}. Try again in a moment.`);
+  const s: HoldState = cur === "error" ? mem!.state : cur ?? seed(listings);
   let entries = [...s.entries];
   let unmatchedSeed = s.unmatchedSeed;
 

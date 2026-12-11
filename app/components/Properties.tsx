@@ -102,7 +102,13 @@ export default function Properties() {
       </div>
 
       {!data && !error && <div className="kb-loading">Loading properties…</div>}
-      {error && <div className="kb-error" style={{ marginBottom: 14 }}>{error}</div>}
+      {error && !data && <div className="kb-error" style={{ marginBottom: 14 }}>{error}</div>}
+      {error && data && (
+        <div className="kp-toast" role="alert" onClick={() => setError(null)}>
+          {error}
+          <span>Tap to close</span>
+        </div>
+      )}
 
       {data && (
         <>
